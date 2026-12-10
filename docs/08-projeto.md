@@ -1,4 +1,4 @@
-# Projeto: usuários, treinos, eventos, Command e Memento
+# Projeto: usuários, treinos, eventos e padrões de projeto
 
 ## Pacotes e responsabilidades
 
@@ -15,9 +15,12 @@
 | `app/unit_of_work.py` | Contrato de negócio para escrita coordenada de treino, Memento e evento. |
 | `app/facade.py` | Fachada única por processo. Cada método cria um comando e chama `execute` com o contexto da requisição; não guarda dados. |
 | `app/users/service.py`, `app/users/credentials.py` | Regras de usuários, normalização e hash. |
+| `app/users/password_policy.py` | Strategy da política de senha: `PasswordPolicy`, política padrão e personalizada do IAM. |
 | `app/workouts/service.py`, `app/workouts/policy.py` | Regras e limites de treinos. No `PUT`, captura o Memento; no desfazer, consome e restaura. Evento e log após commit. |
 | `app/workouts/domain.py` | `Workout` cria e restaura `WorkoutMemento`. `WorkoutUndoUnavailableError` sinaliza ausência de histórico. |
 | `app/accesses/logging_adapter.py` | `LoggingAccessLogAdapter` adapta `AccessLogPort` ao `logging.Logger` da biblioteca padrão. |
+| `app/accesses/publisher.py` | Observer: `AccessEventPublisher` repassa eventos confirmados aos observadores inscritos. |
+| `app/accesses/fail_safe.py` | Decorator: `FailSafeAccessLog` isola a falha de cada observador. |
 | `app/reports/domain.py`, `app/reports/template.py`, `app/reports/service.py` | Contratos imutáveis, agregação, Template Method e seleção de formato na camada de negócio. |
 | `app/reports/renderers.py`, `app/reports/schemas.py` | Renderização HTML/ReportLab PDF e validação RFC 3339 na fronteira HTTP. |
 | `app/users/factory.py` | Resolver `USER_STORAGE` / `USER_DATABASE`; preservar `create_user_repository` para testes legados. |
@@ -25,6 +28,16 @@
 | `app/error_handlers.py` | Traduzir validação (422), ausência (404), desfazer sem histórico (409) e indisponibilidade (503) sem expor dados internos. |
 
 ## Diagrama de classes de projeto
+
+### Diagrama de classes final
+
+![Diagrama de classes final com padrões por cor](diagramas/diagrama-classes-final.png)
+
+[Fonte PlantUML](diagramas/diagrama-classes-final.puml). Cada classe tem a cor
+do padrão de que participa, conforme a legenda e a tabela de
+[padrões implementados](#padrões-implementados). Classes em dois padrões usam
+as duas cores em degradê. As vistas abaixo são das sprints anteriores e
+continuam válidas.
 
 ### Command e Memento
 
@@ -62,17 +75,26 @@ duplicidade de usuário continua 409.
 
 ## Padrões implementados
 
-| Padrão | Participantes reais | Como verificar |
-| --- | --- | --- |
-| Singleton | `FacadeSingletonController`, `_instance`, `_lock`, `__new__`, `get_instance` | Construtor e accessor retornam a mesma instância no processo. |
-| Facade | Rotas como clientes; `FacadeSingletonController` cria o comando e chama `execute`; os serviços do contexto são os recebedores | Operações de usuários, treinos, desfazer, contagem e relatório passam pela fachada; `tests/test_facade.py` e `tests/test_commands.py`. |
-| Command | Client: rotas e métodos da fachada. Command: protocolo `Command`. ConcreteCommand: `RegisterUserCommand`, `ListUsersCommand`, `CreateWorkoutCommand`, `GetWorkoutCommand`, `ListWorkoutsCommand`, `UpdateWorkoutCommand`, `UndoWorkoutCommand`, `DeleteWorkoutCommand`, `CountEntitiesCommand`, `GenerateAccessReportCommand`. Invoker: `FacadeSingletonController.execute`. Receiver: serviços do `ApplicationContext` | `tests/test_commands.py`: delegação, imutabilidade, erro propagado e isolamento de contexto. Contratos HTTP anteriores preservados. |
-| Memento | Originator: `Workout.create_memento` e `Workout.restore`. Memento: `WorkoutMemento`. Caretaker: `WorkoutMementoRepository` (`save`, `get`, `consume`, `delete`) em RAM e SQLite, exposto pela unidade de trabalho | `tests/test_workout_memento_persistence.py` e `tests/test_workout_undo.py`: um estado por treino, consumo único, bancos legados, rollback e concorrência. |
-| Repository | `UserRepository`, `WorkoutRepository`, `WorkoutMementoRepository`, `AccessEventRepository` em `ports`; implementações em `repository.py` | Serviços dependem de protocolos; `tests/test_access_repositories.py`, `tests/test_workout_memento_persistence.py` e contratos de treinos/usuários. |
-| Abstract Factory | `repository_factory`, `RepositoryFactory`, `MemoryRepositoryFactory`, `SQLiteRepositoryFactory`, `Repositories` | `create_app` seleciona família RAM ou SQLite, incluindo o repositório de Memento; `tests/test_facade.py` cobre configuração. |
-| Unit of Work | `UnitOfWork`, `TransactionRepositories` (`workouts`, `accesses`, `mementos`), `MemoryUnitOfWork`, `SQLiteUnitOfWork` | Escrita coordenada de treino, Memento e evento; `BEGIN IMMEDIATE` no SQLite. Testes de commit, rollback e concorrência. |
-| Adapter | `WorkoutService` (cliente), `AccessLogPort` (Target), `LoggingAccessLogAdapter` (Adapter), `logging.Logger` (Adaptee) | `test_access_recording.py`: log real após commit e substituto com falha; somente proprietário, operação e instante UTC. |
-| Template Method | `AccessReportTemplate.generate` (algoritmo), `render` (passo abstrato), `HtmlAccessReport` e `PdfAccessReport` (subclasses) | `test_access_reports.py`: fluxo único, equivalência HTML/PDF, filtros, período vazio, falhas e paginação. |
+São 11 padrões: os oito exigidos nas sprints e os três adicionais da entrega
+final ([ADR 0012](adr/0012-padroes-adicionais.md)). A cor de cada linha é a
+mesma usada nas classes do [diagrama de classes final](diagramas/diagrama-classes-final.png).
+Unit of Work aparece em cinza como apoio ao Repository e ao Memento, sem ser
+contado entre os padrões GoF.
+
+| Cor | Padrão | Classes participantes | Objetivo no projeto | Como verificar |
+| --- | --- | --- | --- | --- |
+| Amarelo `#FFE08A` | Singleton | `FacadeSingletonController` (`_instance`, `_lock`, `__new__`, `get_instance`) | Garantir uma única fachada por processo, criada de forma segura entre threads, sem guardar dados de negócio. | Construtor e accessor retornam a mesma instância; `tests/test_facade.py`. |
+| Laranja `#FFB870` | Facade | Clientes: rotas. Fachada: `FacadeSingletonController`. Subsistema: `UserService`, `WorkoutService`, `AccessReportService` | Oferecer às rotas um ponto único para usuários, treinos, desfazer, contagem e relatório, escondendo serviços, repositórios e transações. | Todas as operações passam pela fachada; `tests/test_facade.py`. |
+| Vermelho `#F4A6A6` | Command | Command: `Command`. ConcreteCommand: `RegisterUserCommand`, `ListUsersCommand`, `CreateWorkoutCommand`, `GetWorkoutCommand`, `ListWorkoutsCommand`, `UpdateWorkoutCommand`, `UndoWorkoutCommand`, `DeleteWorkoutCommand`, `CountEntitiesCommand`, `GenerateAccessReportCommand`. Invoker: `FacadeSingletonController.execute`. Receiver: serviços do `ApplicationContext` | Encapsular cada operação de negócio como objeto imutável, para que a fachada execute qualquer operação do mesmo modo e novas operações não mudem o invocador. | `tests/test_commands.py`: delegação, imutabilidade, erro propagado e isolamento de contexto. |
+| Lilás `#D7B8F3` | Memento | Originator: `Workout`. Memento: `WorkoutMemento`. Caretaker: `WorkoutMementoRepository` (RAM e SQLite) | Guardar nome e descrição anteriores ao último `PUT` de um treino e restaurá-los uma vez, no mesmo armazenamento e na mesma transação. | `tests/test_workout_undo.py` e `tests/test_workout_memento_persistence.py`. |
+| Azul claro `#9FD8F7` | Repository | `UserRepository`, `WorkoutRepository`, `WorkoutMementoRepository`, `AccessEventRepository` (Protocols) e implementações `Memory*` e `SQLite*` | Separar a camada de negócio da persistência: os serviços conhecem só as interfaces, e RAM ou SQLite ficam na infraestrutura. | Serviços dependem de protocolos; `tests/test_access_repositories.py`, `tests/test_user_repository.py`. |
+| Azul `#8FB8E8` | Abstract Factory | AbstractFactory: `RepositoryFactory`. ConcreteFactory: `MemoryRepositoryFactory`, `SQLiteRepositoryFactory`. Produtos: `Repositories` (repositórios e unidade de trabalho). Seleção: `repository_factory` | Criar de uma vez uma família coerente de repositórios RAM ou SQLite, escolhida no início da execução. | `create_app` seleciona a família; `tests/test_facade.py`. |
+| Verde claro `#A8E6A3` | Adapter | Target: `AccessLogPort`. Adapter: `LoggingAccessLogAdapter`. Adaptee: `logging.Logger`. Cliente: `WorkoutService` | Registrar eventos de acesso no `logging` da biblioteca padrão sem que o negócio dependa da API dessa biblioteca. | `tests/test_access_recording.py`. |
+| Verde-água `#7FD1B9` | Template Method | AbstractClass: `AccessReportTemplate` (`generate` final e `render` abstrato). ConcreteClass: `HtmlAccessReport`, `PdfAccessReport` | Fixar o algoritmo do relatório de acessos (validar período, ler eventos, agregar e tratar falhas) e variar só a renderização em HTML ou PDF. | `tests/test_access_reports.py`. |
+| Rosa `#F7B2D9` | Strategy | Strategy: `PasswordPolicy`. ConcreteStrategy: `AwsIamDefaultPasswordPolicy`, `AwsIamCustomPasswordPolicy`. Context: `UserService` | Tornar a política de senha do AWS IAM trocável (padrão ou personalizada) sem alterar o serviço de usuários. | `tests/test_password_policy.py`. |
+| Lima `#C9E58A` | Observer | Subject: `AccessEventPublisher`. Observer: `AccessLogPort`. ConcreteObserver: `LoggingAccessLogAdapter`. Fonte: `WorkoutService` | Avisar, depois do commit, todos os interessados em eventos de acesso sem que o serviço de treinos conheça cada um. | `tests/test_access_observer.py`. |
+| Bege `#E3CBA8` | Decorator | Component: `AccessLogPort`. Decorator: `FailSafeAccessLog`. Clientes: `AccessEventPublisher`, `WorkoutService` | Acrescentar isolamento de falhas a qualquer observador sem mudar sua interface, para que um log com defeito não desfaça a operação nem bloqueie os demais. | `tests/test_access_fail_safe.py`. |
+| Cinza `#DDDDDD` | Unit of Work (apoio, não GoF) | `UnitOfWork`, `TransactionRepositories`, `MemoryUnitOfWork`, `SQLiteUnitOfWork` | Gravar treino, Memento e evento de acesso de forma atômica. | Testes de commit, rollback e concorrência. |
 
 `ApplicationContext` mantém serviços e o agregado `Repositories` de uma aplicação.
 A fachada não guarda contexto nem histórico. `count_entities` soma usuários e
@@ -91,6 +113,7 @@ Factory e repositório de eventos. O [0007](adr/0007-adapter-log-eventos.md) reg
 o Adapter; o [0008](adr/0008-relatorio-template-method.md) registra Template Method.
 O [0009](adr/0009-fachada-command.md) registra Command; o
 [0010](adr/0010-persistencia-memento.md) registra a persistência do Memento; o
-[0011](adr/0011-contrato-desfazer-treino.md) registra o contrato HTTP de desfazer.
+[0011](adr/0011-contrato-desfazer-treino.md) registra o contrato HTTP de desfazer;
+o [0012](adr/0012-padroes-adicionais.md) registra Strategy, Observer e Decorator.
 Fechamento da sprint anterior: [docs/sprint4/README.md](sprint4/README.md).
 Fechamento desta sprint: [docs/sprint5/README.md](sprint5/README.md).
