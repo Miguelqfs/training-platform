@@ -84,10 +84,11 @@ class WorkoutService:
         return event
 
     def _log(self, event: AccessEvent) -> None:
+        # Notifica os observadores somente depois do commit.
         try:
             self._access_log.record(event)
         except Exception:
-            # O log auxiliar não pode desfazer o commit nem tentar logar a própria falha.
+            # Um observador não pode desfazer o commit nem tentar logar a própria falha.
             pass
 
     def create_workout(self, registration: WorkoutRegistration) -> Workout:
