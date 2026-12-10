@@ -1,0 +1,56 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Component>
+
+title C4 nível 3 — Componentes da API (cor = padrão de projeto)
+
+AddElementTag("singleton_facade", $bgColor="#FFCB7D", $fontColor="#222222", $borderColor="#B07A2A", $legendText="Singleton + Facade")
+AddElementTag("command", $bgColor="#F4A6A6", $fontColor="#222222", $borderColor="#A65555", $legendText="Command")
+AddElementTag("memento", $bgColor="#D7B8F3", $fontColor="#222222", $borderColor="#7D5AA6", $legendText="Memento")
+AddElementTag("repository", $bgColor="#9FD8F7", $fontColor="#222222", $borderColor="#3D8DB8", $legendText="Repository")
+AddElementTag("factory", $bgColor="#8FB8E8", $fontColor="#222222", $borderColor="#3D6DA6", $legendText="Abstract Factory")
+AddElementTag("adapter", $bgColor="#A8E6A3", $fontColor="#222222", $borderColor="#4E9A48", $legendText="Adapter")
+AddElementTag("template", $bgColor="#7FD1B9", $fontColor="#222222", $borderColor="#2F8C70", $legendText="Template Method")
+AddElementTag("strategy", $bgColor="#F7B2D9", $fontColor="#222222", $borderColor="#B0517F", $legendText="Strategy")
+AddElementTag("observer", $bgColor="#C9E58A", $fontColor="#222222", $borderColor="#7F9C3A", $legendText="Observer")
+AddElementTag("decorator", $bgColor="#E3CBA8", $fontColor="#222222", $borderColor="#9C7C4E", $legendText="Decorator")
+AddElementTag("plain", $bgColor="#FFFFFF", $fontColor="#222222", $borderColor="#888888", $legendText="Sem padrão GoF")
+
+Person(cliente, "Aluno / Administrador", "Cliente HTTP ou /docs")
+ContainerDb(ram, "Armazenamento em RAM", "Coleções Python")
+ContainerDb(sqlite, "Banco SQLite", "Arquivo SQLite")
+Container(log, "Log de acessos", "logging")
+
+Container_Boundary(api, "API Training Platform") {
+  Component(routers, "Rotas e esquemas HTTP", "FastAPI, Pydantic", "users, workouts, statistics; validação de entrada e tratadores de erro (422, 404, 409, 503).", $tags="plain")
+  Component(facade, "FacadeSingletonController", "Singleton, Facade, Invoker", "Ponto único da camada de negócio; cria o comando e chama execute com o contexto.", $tags="singleton_facade")
+  Component(commands, "Comandos", "Command", "RegisterUser, CreateWorkout, UpdateWorkout, UndoWorkout, CountEntities, GenerateAccessReport e demais.", $tags="command")
+  Component(users, "UserService", "Controle + PasswordPolicy", "Cadastro e listagem; delega a regra de senha à estratégia IAM padrão ou personalizada.", $tags="strategy")
+  Component(workouts, "WorkoutService + Workout/WorkoutMemento", "Controle + Memento", "CRUD de treinos, captura do estado anterior no PUT e desfazer.", $tags="memento")
+  Component(reports, "AccessReportService + templates", "Template Method", "AccessReportTemplate com HtmlAccessReport e PdfAccessReport (ReportLab).", $tags="template")
+  Component(publisher, "AccessEventPublisher", "Observer (Subject)", "Repassa eventos confirmados aos observadores inscritos.", $tags="observer")
+  Component(failsafe, "FailSafeAccessLog", "Decorator", "Envolve cada observador e contém suas falhas.", $tags="decorator")
+  Component(adapter, "LoggingAccessLogAdapter", "Adapter, ConcreteObserver", "Adapta AccessLogPort ao logging.Logger.", $tags="adapter")
+  Component(factory, "RepositoryFactory", "Abstract Factory", "create_app escolhe a família RAM ou SQLite de repositórios e a unidade de trabalho.", $tags="factory")
+  Component(repos, "Repositórios e Unit of Work", "Repository", "UserRepository, WorkoutRepository, WorkoutMementoRepository, AccessEventRepository; transação treino + memento + evento.", $tags="repository")
+}
+
+Rel(cliente, routers, "Requisições", "HTTP/JSON")
+Rel(routers, facade, "get_instance() e operações")
+Rel(facade, commands, "Cria e executa")
+Rel(commands, users, "Delegam")
+Rel(commands, workouts, "Delegam")
+Rel(commands, reports, "Delegam")
+Rel(users, repos, "Usa interface")
+Rel(workouts, repos, "Usa interface e transação")
+Rel(reports, repos, "Lê eventos")
+Rel(workouts, publisher, "Publica após o commit")
+Rel(publisher, failsafe, "Notifica")
+Rel(failsafe, adapter, "Envolve")
+Rel(adapter, log, "Escreve")
+Rel(factory, repos, "Cria a família")
+Rel(repos, ram, "Modo memory")
+Rel(repos, sqlite, "Modo sqlite", "sqlite3")
+
+SHOW_LEGEND()
+@enduml
