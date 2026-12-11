@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 
 from app.accesses.domain import AccessEvent, Operation
+from app.accesses.fail_safe import FailSafeAccessLog
 from app.accesses.ports import AccessLogPort
 from app.unit_of_work import TransactionRepositories, UnitOfWork
 from app.users.domain import PersistenceError
@@ -62,7 +63,7 @@ class WorkoutService:
         self._repository = repository
         self._users = users
         self._unit_of_work = unit_of_work
-        self._access_log = access_log
+        self._access_log = FailSafeAccessLog(access_log)
         self._clock = clock
 
     @contextmanager
@@ -85,11 +86,7 @@ class WorkoutService:
 
     def _log(self, event: AccessEvent) -> None:
         # Notifica os observadores somente depois do commit.
-        try:
-            self._access_log.record(event)
-        except Exception:
-            # Um observador não pode desfazer o commit nem tentar logar a própria falha.
-            pass
+        self._access_log.record(event)
 
     def create_workout(self, registration: WorkoutRegistration) -> Workout:
         validate_id(registration.user_id, "usuário")
