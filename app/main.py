@@ -6,6 +6,7 @@ from fastapi import FastAPI
 
 from app.accesses.logging_adapter import LoggingAccessLogAdapter
 from app.accesses.ports import AccessLogPort
+from app.accesses.publisher import AccessEventPublisher
 from app.context import ApplicationContext
 from app.error_handlers import register_error_handlers
 from app.reports.renderers import HtmlAccessReport, PdfAccessReport
@@ -31,15 +32,16 @@ def create_app(
     app = FastAPI(title="Training Platform")
     storage, database_path = resolve_storage(storage, database_path)
     repositories = repository_factory(storage, database_path).create()
+    access_events = AccessEventPublisher(
+        [access_log if access_log is not None else LoggingAccessLogAdapter()]
+    )
     app.state.context = ApplicationContext(
         UserService(repositories.users, password_policy),
         WorkoutService(
             repositories.workouts,
             repositories.users,
             repositories.unit_of_work,
-            access_log=access_log
-            if access_log is not None
-            else LoggingAccessLogAdapter(),
+            access_log=access_events,
             clock=clock,
         ),
         AccessReportService(
@@ -49,6 +51,7 @@ def create_app(
             }
         ),
         repositories=repositories,
+        access_events=access_events,
     )
     register_error_handlers(app)
     app.include_router(users_router)

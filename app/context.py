@@ -6,6 +6,7 @@ from app.users.service import UserService
 from app.workouts.service import WorkoutService
 
 if TYPE_CHECKING:
+    from app.accesses.publisher import AccessEventPublisher
     from app.repositories import Repositories
 
 
@@ -15,3 +16,4 @@ class ApplicationContext:
     workouts: WorkoutService
     reports: AccessReportService
     repositories: "Repositories | None" = None
+    access_events: "AccessEventPublisher | None" = None
