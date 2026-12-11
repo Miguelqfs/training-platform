@@ -205,7 +205,8 @@ de acesso confirmados) e Decorator (isolamento de falhas de cada observador).
 Nenhum contrato HTTP mudou. A tabela com cor, classes participantes e objetivo
 de cada padrão está no [projeto](docs/08-projeto.md#padrões-implementados), o
 diagrama colorido em [docs/diagramas/](docs/diagramas/diagrama-classes-final.png)
-e a decisão no [ADR 0012](docs/adr/0012-padroes-adicionais.md).
+a decisão no [ADR 0012](docs/adr/0012-padroes-adicionais.md) e a arquitetura em
+modelo C4 em [docs/07-arquitetura/](docs/07-arquitetura/README.md#modelo-c4).
 
 ### Verificar a documentação
 

@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Container>
+
+title C4 nível 2 — Containers do Training Platform
+
+Person(aluno, "Aluno", "Papel student")
+Person(admin, "Administrador", "Papel admin")
+
+System_Boundary(plataforma, "Training Platform") {
+  Container(docs, "Documentação interativa", "Swagger UI do FastAPI (/docs)", "Permite testar as rotas pelo navegador. Não há interface própria nesta versão.")
+  Container(api, "API Training Platform", "Python 3.12, FastAPI, Uvicorn, ReportLab", "Expõe usuários, treinos, desfazer, contagem e relatório de acessos. Escolhe o armazenamento ao iniciar.")
+  ContainerDb(ram, "Armazenamento em RAM", "Coleções Python no processo da API", "Usuários, treinos, eventos e mementos. Perdidos ao reiniciar. Opção padrão (USER_STORAGE=memory).")
+  ContainerDb(sqlite, "Banco SQLite", "Arquivo SQLite (USER_DATABASE)", "Tabelas users, workouts, access_events e workout_mementos. Mantém os dados entre reinícios (USER_STORAGE=sqlite).")
+  Container(log, "Log de acessos", "logging da biblioteca padrão", "Recebe uma linha por operação de treino confirmada: proprietário, operação e instante UTC.")
+}
+
+System_Ext(agente, "Agente de IA (futuro)", "Não implementado")
+
+Rel(aluno, docs, "Usa", "HTTP/navegador")
+Rel(admin, docs, "Usa", "HTTP/navegador")
+Rel(docs, api, "Chama", "HTTP/JSON")
+Rel(aluno, api, "Chama diretamente (cliente HTTP)", "HTTP/JSON")
+Rel(admin, api, "Gera relatórios", "HTTP, HTML/PDF")
+Rel(api, ram, "Lê e grava (modo memory)", "chamadas em processo")
+Rel(api, sqlite, "Lê e grava (modo sqlite)", "sqlite3, transações")
+Rel(api, log, "Registra eventos após o commit", "logging")
+Rel_D(api, agente, "Futuro", "não implementado")
+
+note right of ram
+  RAM e SQLite são alternativas:
+  só um é usado por execução.
+end note
+
+SHOW_LEGEND()
+@enduml
