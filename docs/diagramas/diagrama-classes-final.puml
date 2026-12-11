@@ -1,0 +1,169 @@
+@startuml
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam defaultFontSize 12
+skinparam nodesep 20
+skinparam ranksep 30
+hide empty members
+
+title Entrega final — classes de projeto e padrões (cor = padrão)
+
+legend top left
+  |= Cor |= Padrão |
+  |<#FFE08A>  | Singleton |
+  |<#FFB870>  | Facade |
+  |<#F4A6A6>  | Command |
+  |<#D7B8F3>  | Memento |
+  |<#9FD8F7>  | Repository |
+  |<#8FB8E8>  | Abstract Factory |
+  |<#A8E6A3>  | Adapter |
+  |<#7FD1B9>  | Template Method |
+  |<#F7B2D9>  | Strategy |
+  |<#C9E58A>  | Observer |
+  |<#E3CBA8>  | Decorator |
+  |<#DDDDDD>  | Unit of Work (apoio, não GoF) |
+  |<#FFFFFF>  | Sem padrão |
+  Degradê = classe em dois padrões.
+endlegend
+
+package "Fronteira" {
+  class "routers/users, workouts, statistics" as Routes <<boundary>>
+}
+
+package "Fachada e comandos" {
+  class FacadeSingletonController <<Singleton, Facade, Invoker>> #FFE08A/FFB870 {
+    -{static} _instance
+    -{static} _lock: Lock
+    +{static} get_instance()
+    +execute(context, command)
+    +register_user() / list_users()
+    +create/get/list/update/delete_workout()
+    +undo_workout() / count_entities()
+    +generate_access_report()
+  }
+  interface Command <<Protocol>> #F4A6A6 {
+    +execute(context): Result
+  }
+  class "RegisterUser, ListUsers, CreateWorkout,\nGetWorkout, ListWorkouts, UpdateWorkout,\nUndoWorkout, DeleteWorkout, CountEntities,\nGenerateAccessReport" as Commands <<ConcreteCommand>> #F4A6A6
+  class ApplicationContext <<frozen>> {
+    +users / workouts / reports
+    +repositories / access_events
+  }
+}
+
+package "Negócio — serviços (controle)" {
+  class UserService <<control, Strategy context>> #F7B2D9
+  class WorkoutService <<control>>
+  class AccessReportService <<control>>
+  abstract class AccessReportTemplate <<AbstractClass>> #7FD1B9 {
+    +generate(start, end) {final}
+    #render(report) {abstract}
+  }
+  class HtmlAccessReport #7FD1B9
+  class PdfAccessReport #7FD1B9
+}
+
+package "Negócio — políticas e eventos" {
+  interface PasswordPolicy <<Strategy>> #F7B2D9 {
+    +validate(password, username, email)
+  }
+  class AwsIamDefaultPasswordPolicy <<ConcreteStrategy>> #F7B2D9
+  class AwsIamCustomPasswordPolicy <<ConcreteStrategy>> #F7B2D9
+  interface AccessLogPort <<Target, Observer, Component>> #A8E6A3/C9E58A {
+    +record(event)
+  }
+  class AccessEventPublisher <<Subject>> #C9E58A {
+    +subscribe(observer)
+    +unsubscribe(observer)
+    +record(event)
+  }
+  class FailSafeAccessLog <<Decorator>> #E3CBA8 {
+    +record(event)
+  }
+}
+
+package "Negócio — domínio (entidades)" {
+  class User <<entity>>
+  class Workout <<entity, Originator>> #D7B8F3 {
+    +create_memento()
+    +restore(memento)
+  }
+  class WorkoutMemento <<Memento>> #D7B8F3
+  class AccessEvent <<entity>>
+}
+
+package "Negócio — portas de persistência" {
+  interface UserRepository <<Repository>> #9FD8F7
+  interface WorkoutRepository <<Repository>> #9FD8F7
+  interface WorkoutMementoRepository <<Repository, Caretaker>> #9FD8F7/D7B8F3
+  interface AccessEventRepository <<Repository>> #9FD8F7
+  interface UnitOfWork <<Protocol>> #DDDDDD
+}
+
+package "Infraestrutura" {
+  interface RepositoryFactory <<AbstractFactory>> #8FB8E8 {
+    +create(): Repositories
+  }
+  class MemoryRepositoryFactory <<ConcreteFactory>> #8FB8E8
+  class SQLiteRepositoryFactory <<ConcreteFactory>> #8FB8E8
+  class Repositories <<Product>> #8FB8E8
+  class "Memory*Repository\n(usuários, treinos, mementos, eventos)" as MemoryRepos <<ConcreteRepository>> #9FD8F7
+  class "SQLite*Repository\n(usuários, treinos, mementos, eventos)" as SQLiteRepos <<ConcreteRepository>> #9FD8F7
+  class "MemoryUnitOfWork / SQLiteUnitOfWork" as UoWs #DDDDDD
+  class LoggingAccessLogAdapter <<Adapter, ConcreteObserver>> #A8E6A3/C9E58A
+  class "logging.Logger" as Logger <<Adaptee>> #A8E6A3
+}
+
+Routes --> FacadeSingletonController : get_instance()
+FacadeSingletonController ..> Command : execute
+Commands ..|> Command
+FacadeSingletonController ..> ApplicationContext : recebe
+Commands ..> UserService : receiver
+Commands ..> WorkoutService : receiver
+Commands ..> AccessReportService : receiver
+
+ApplicationContext --> UserService
+ApplicationContext --> WorkoutService
+ApplicationContext --> AccessReportService
+ApplicationContext --> AccessEventPublisher
+
+UserService --> PasswordPolicy
+AwsIamDefaultPasswordPolicy ..|> PasswordPolicy
+AwsIamCustomPasswordPolicy ..|> PasswordPolicy
+UserService --> UserRepository
+
+WorkoutService --> WorkoutRepository
+WorkoutService ..> UnitOfWork : treino + memento + evento
+WorkoutService --> FailSafeAccessLog : após commit
+FailSafeAccessLog ..|> AccessLogPort
+FailSafeAccessLog o--> AccessLogPort : envolve
+AccessEventPublisher ..|> AccessLogPort
+AccessEventPublisher o--> "0..*" FailSafeAccessLog : observadores
+LoggingAccessLogAdapter ..|> AccessLogPort
+LoggingAccessLogAdapter --> Logger
+
+AccessReportService --> AccessReportTemplate
+HtmlAccessReport --|> AccessReportTemplate
+PdfAccessReport --|> AccessReportTemplate
+AccessReportTemplate --> AccessEventRepository
+
+Workout ..> WorkoutMemento : cria / restaura
+WorkoutMementoRepository o--> WorkoutMemento : guarda 0..1 por treino
+User "1" -- "0..*" Workout
+AccessEvent ..> User : proprietário
+
+MemoryRepositoryFactory ..|> RepositoryFactory
+SQLiteRepositoryFactory ..|> RepositoryFactory
+RepositoryFactory ..> Repositories : create()
+Repositories --> UnitOfWork
+MemoryRepos ..|> UserRepository
+MemoryRepos ..|> WorkoutRepository
+MemoryRepos ..|> WorkoutMementoRepository
+MemoryRepos ..|> AccessEventRepository
+SQLiteRepos ..|> UserRepository
+SQLiteRepos ..|> WorkoutRepository
+SQLiteRepos ..|> WorkoutMementoRepository
+SQLiteRepos ..|> AccessEventRepository
+UoWs ..|> UnitOfWork
+@enduml
