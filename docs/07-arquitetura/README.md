@@ -8,3 +8,44 @@ A documentação canônica permanece nos caminhos históricos:
 
 Este índice atende à organização da Entrega 2 sem mover documentos nem duplicar
 decisões. Componentes futuros estão identificados na arquitetura.
+
+## Modelo C4
+
+A arquitetura final é apresentada nos quatro níveis do modelo C4, do mais
+amplo ao mais detalhado. Os níveis 3 e 4 usam as mesmas cores por padrão de
+projeto da tabela de [padrões implementados](../08-projeto.md#padrões-implementados).
+
+### Nível 1 — Contexto
+
+![C4 contexto](../diagramas/c4-contexto.png)
+
+[Fonte PlantUML](../diagramas/c4-contexto.puml). Aluno e administrador usam o
+Training Platform. O agente de IA aparece como sistema externo futuro, sem
+implementação.
+
+### Nível 2 — Containers
+
+![C4 containers](../diagramas/c4-containers.png)
+
+[Fonte PlantUML](../diagramas/c4-containers.puml). A API FastAPI é o único
+container executável; a documentação interativa (`/docs`) é servida por ela.
+RAM e SQLite são alternativas escolhidas na inicialização por `USER_STORAGE`.
+O log de acessos usa o `logging` da biblioteca padrão.
+
+### Nível 3 — Componentes da API
+
+![C4 componentes](../diagramas/c4-componentes.png)
+
+[Fonte PlantUML](../diagramas/c4-componentes.puml). As rotas chamam a fachada
+Singleton, que executa comandos sobre os serviços. Os serviços dependem só das
+interfaces de repositório; a fábrica cria a família RAM ou SQLite. Depois do
+commit, o publicador (Observer) notifica cada observador envolvido pelo
+Decorator, e o Adapter grava no log.
+
+### Nível 4 — Código
+
+![Diagrama de classes final](../diagramas/diagrama-classes-final.png)
+
+O nível de código é o [diagrama de classes final](../diagramas/diagrama-classes-final.puml),
+com os 11 padrões identificados por cor e legenda
+([ADR 0012](../adr/0012-padroes-adicionais.md)).

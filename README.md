@@ -196,6 +196,18 @@ bancos criados antes desta sprint, que começam sem Memento.
 Detalhe do fluxo: [UC10](docs/04-casos-de-uso/UC10-desfazer-atualizacao.md).
 Participantes e diagrama: [projeto](docs/08-projeto.md).
 
+## Entrega final: padrões de projeto
+
+O projeto implementa 11 padrões: Singleton, Facade, Command, Memento,
+Repository, Abstract Factory, Adapter, Template Method e, na entrega final,
+Strategy (política de senha do IAM trocável), Observer (publicação dos eventos
+de acesso confirmados) e Decorator (isolamento de falhas de cada observador).
+Nenhum contrato HTTP mudou. A tabela com cor, classes participantes e objetivo
+de cada padrão está no [projeto](docs/08-projeto.md#padrões-implementados), o
+diagrama colorido em [docs/diagramas/](docs/diagramas/diagrama-classes-final.png)
+a decisão no [ADR 0012](docs/adr/0012-padroes-adicionais.md) e a arquitetura em
+modelo C4 em [docs/07-arquitetura/](docs/07-arquitetura/README.md#modelo-c4).
+
 ### Verificar a documentação
 
 Com Node.js 20.19 ou superior, instale as versões usadas pelo CI em um diretório

@@ -1,0 +1,19 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Context>
+
+title C4 nível 1 — Contexto do Training Platform
+
+Person(aluno, "Aluno", "Usuário com papel student. Cadastra, consulta, atualiza, exclui e desfaz a atualização dos próprios planos de treino.")
+Person(admin, "Administrador", "Usuário com papel admin. Cadastra e lista usuários, consulta a quantidade de entidades e gera o relatório de acessos.")
+
+System(plataforma, "Training Platform", "API local que reúne usuários, planos de treino, eventos de acesso e relatórios HTML/PDF.")
+
+System_Ext(agente, "Agente de IA (futuro)", "Treinador virtual planejado na visão para ajudar o aluno a adaptar a rotina. Ainda não implementado.")
+
+Rel(aluno, plataforma, "Gerencia planos de treino", "HTTP/JSON")
+Rel(admin, plataforma, "Gerencia usuários e consulta estatísticas", "HTTP/JSON, HTML, PDF")
+Rel_D(plataforma, agente, "Futuro: envia treinos e recebe sugestões", "não implementado")
+
+SHOW_LEGEND()
+@enduml

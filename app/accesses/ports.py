@@ -10,4 +10,6 @@ class AccessEventRepository(Protocol):
 
 
 class AccessLogPort(Protocol):
+    """Observador de eventos de acesso já confirmados."""
+
     def record(self, event: AccessEvent) -> None: ...

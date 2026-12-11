@@ -17,6 +17,11 @@ treinador IA seguem futuros. Decisões:
 
 ### Arquitetura lógica
 
+A visão final em modelo C4 (contexto, containers, componentes e código) está
+em [07-arquitetura](07-arquitetura/README.md#modelo-c4); ela inclui Strategy,
+Observer e Decorator ([ADR 0012](adr/0012-padroes-adicionais.md)), que o
+fluxograma abaixo, da Sprint 5, não mostra.
+
 ```mermaid
 flowchart TD
     HTTP[Rotas e esquemas HTTP] --> F[FacadeSingletonController]

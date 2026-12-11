@@ -1,25 +1,12 @@
 import hashlib
 import secrets
-import string
 
-from app.users.domain import InvalidLoginError, InvalidPasswordError
+from app.users.domain import InvalidLoginError
 from app.users.policy import (
-    IAM_SYMBOLS,
     MAX_LOGIN_LENGTH,
-    MAX_PASSWORD_LENGTH,
-    MIN_PASSWORD_CATEGORIES,
-    MIN_PASSWORD_LENGTH,
     PASSWORD_HASH_ITERATIONS,
     PASSWORD_SALT_BYTES,
 )
-
-
-def validate_credentials(username: str, email: str, password: str) -> None:
-    validate_login(username)
-    validate_password(password)
-    normalized_password = password.casefold()
-    if normalized_password in (username.casefold(), email.casefold()):
-        raise InvalidPasswordError("Senha não pode ser igual ao login ou e-mail")
 
 
 def validate_login(username: str) -> None:
@@ -31,27 +18,6 @@ def validate_login(username: str) -> None:
         )
     if any(character.isnumeric() for character in username):
         raise InvalidLoginError("Login não pode conter números")
-
-
-def validate_password(password: str) -> None:
-    if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
-        raise InvalidPasswordError(
-            f"Senha deve ter de {MIN_PASSWORD_LENGTH} a {MAX_PASSWORD_LENGTH} caracteres"
-        )
-    categories = (
-        string.ascii_uppercase,
-        string.ascii_lowercase,
-        string.digits,
-        IAM_SYMBOLS,
-    )
-    category_count = sum(
-        any(character in category for character in password) for category in categories
-    )
-    if category_count < MIN_PASSWORD_CATEGORIES:
-        raise InvalidPasswordError(
-            f"Senha deve conter pelo menos {MIN_PASSWORD_CATEGORIES} categorias: "
-            "maiúsculas, minúsculas, números ou símbolos IAM"
-        )
 
 
 def hash_password(password: str) -> str:
