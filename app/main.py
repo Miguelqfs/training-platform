@@ -15,6 +15,7 @@ from app.routers.statistics import router as statistics_router
 from app.routers.users import router as users_router
 from app.routers.workouts import router as workouts_router
 from app.users.factory import resolve_storage
+from app.users.password_policy import PasswordPolicy
 from app.users.service import UserService
 from app.workouts.service import WorkoutService, utc_now
 
@@ -25,12 +26,13 @@ def create_app(
     database_path: Path | None = None,
     access_log: AccessLogPort | None = None,
     clock: Callable[[], datetime] = utc_now,
+    password_policy: PasswordPolicy | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Training Platform")
     storage, database_path = resolve_storage(storage, database_path)
     repositories = repository_factory(storage, database_path).create()
     app.state.context = ApplicationContext(
-        UserService(repositories.users),
+        UserService(repositories.users, password_policy),
         WorkoutService(
             repositories.workouts,
             repositories.users,
